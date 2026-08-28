@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Waypoints</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Special+Elite&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root{
+    --teal-deep: #16333A;
+    --teal-mid: #1F4A52;
+    --paper: #F6EFE2;
+    --paper-dim: #EAE0CC;
+    --rust: #C1592E;
+    --sage: #7FA084;
+    --ink: #211E1A;
+    --gold: #D4A24C;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{
+    background:var(--teal-deep);
+    color:var(--paper);
+    font-family:'Libre Baskerville',serif;
+    display:flex;
+    flex-direction:column;
+    min-height:100vh;
+  }
+
+  header{
+    padding:18px 22px 14px;
+    border-bottom:1px solid rgba(246,239,226,0.15);
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:8px;
+  }
+  header h1{
+    font-family:'Special Elite',monospace;
+    font-size:1.5rem;
+    letter-spacing:0.5px;
+    margin:0;
+    color:var(--paper);
+  }
+  header .tag{
+    font-family:'JetBrains Mono',monospace;
+    font-size:0.72rem;
+    color:var(--sage);
+    letter-spacing:1px;
+    text-transform:uppercase;
+  }
+
+  main{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+  }
+
+  #map{
+    width:100%;
+    height:42vh;
+    min-height:260px;
+    filter:saturate(0.85) contrast(1.02);
+    border-bottom:2px solid var(--rust);
+  }
+
+  .panel{
+    background:var(--teal-mid);
+    padding:16px 20px 24px;
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+  }
+
+  .capture-card{
+    background:var(--paper);
+    color:var(--ink);
+    border-radius:4px;
+    padding:16px 18px;
+    position:relative;
+    box-shadow:0 6px 18px rgba(0,0,0,0.25);
+  }
+  .capture-card::before{
+    content:"";
+    position:absolute;
+    top:0; left:0; right:0;
+    height:3px;
+    background:repeating-linear-gradient(90deg, var(--rust) 0 10px, transparent 10px 16px);
+  }
+
+  #locBtn{
+    font-family:'JetBrains Mono',monospace;
+    font-size:0.82rem;
+    font-weight:500;
+    background:var(--teal-deep);
+    color:var(--paper);
+    border:none;
+    border-radius:3px;
+    padding:11px 16px;
+    cursor:pointer;
+    width:100%;
+    letter-spacing:0.3px;
+    transition:background 0.15s;
+  }
+  #locBtn:hover{background:var(--rust);}
+  #locBtn:disabled{opacity:0.55; cursor:wait;}
+
+  #locStatus{
+    font-family:'JetBrains Mono',monospace;
+    font-size:0.74rem;
+    color:#5c5548;
+    margin-top:10px;
+    min-height:1.1em;
+  }
+
+  .stamp{
+    display:none;
+    margin-top:12px;
+    padding-top:12px;
+    border-top:1px dashed #c9bfa8;
+  }
+  .stamp.show{display:block;}
+  .stamp .addr{
+    font-family:'JetBrains Mono',monospace;
+    font-size:0.75rem;
+    color:var(--teal-mid);
+    margin-bottom:10px;
+    line-height:1.4;
+  }
+  textarea{
+    width:100%;
+    min-height:70px;
+    resize:vertical;
+    font-family:'Libre Baskerville',serif;
+    font-size:0.95rem;
+    padding:10px;
+    border:1px solid #c9bfa8;
+    border-radius:3px;
+    background:#fffdf8;
+    color:var(--ink);
+  }
+  #saveBtn{
+    margin-top:10px;
+    font-family:'Special Elite',monospace;
+    font-size:0.85rem;
+    background:var(--rust);
+    color:var(--paper);
+    border:none;
+    border-radius:3px;
+    padding:10px 16px;
+    cursor:pointer;
+    width:100%;
+  }
+  #saveBtn:hover{background:#a4471f;}
+  #saveBtn:disabled{opacity:0.5; cursor:not-allowed;}
+
+  .list-head{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+  }
+  .list-head h2{
+    font-family:'Special Elite',monospace;
+    font-size:1rem;
+    margin:0;
+    color:var(--gold);
+  }
+  .list-head span{
+    font-family:'JetBrains Mono',monospace;
+    font-size:0.72rem;
+    color:var(--sage);
+  }
+
+  #notesList{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .note-stub{
+    background:var(--paper);
+    color:var(--ink);
+    border-radius:3px;
+    padding:12px 14px;
+    cursor:pointer;
+    display:flex;
+    gap:12px;
+    align-items:flex-start;
+    transition:transform 0.1s;
+  }
+  .note-stub:hover{transform:translateX(3px);}
+  .postmark{
+    flex-shrink:0;
+    width:44px; height:44px;
+    border-radius:50%;
+    border:2px dashed var(--rust);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-family:'JetBrains Mono',monospace;
+    font-size:0.6rem;
+    text-align:center;
+    line-height:1.15;
+    color:var(--rust);
+    flex-direction:column;
+  }
+  .note-body{flex:1; min-width:0;}
+  .note-addr{
+    font-family:'JetBrains Mono',monospace;
+    font-size:0.72rem;
+    color:#6b6355;
+    margin-bottom:3px;
+  }
+  .note-text{
+    font-size:0.9rem;
+    line-height:1.4;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    display:-webkit-box;
+    -webkit-line-clamp:2;
+    -webkit-box-orient:vertical;
+  }
+
+  .empty{
+    font-family:'JetBrains Mono',monospace;
+    font-size:0.8rem;
+    color:var(--sage);
+    padding:20px 4px;
+    border:1px dashed rgba(246,239,226,0.25);
+    border-radius:4px;
+    text-align:center;
+  }
+
+  .leaflet-popup-content-wrapper{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Libre Baskerville',serif;
+  }
+  .leaflet-popup-content{margin:10px 12px; font-size:0.85rem;}
+  .leaflet-popup-content .p-addr{
+    font-family:'JetBrains Mono',monospace;
+    font-size:0.68rem;
+    color:#6b6355;
+    margin-bottom:4px;
+  }
+
+  @media (min-width:760px){
+    main{flex-direction:row;}
+    #map{width:60%; height:auto; min-height:0; border-bottom:none; border-right:2px solid var(--rust);}
+    .panel{width:40%; overflow-y:auto; max-height:calc(100vh - 62px);}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Waypoints</h1>
+  <span class="tag" id="countTag">a place, a note, a pin</span>
+</header>
+
+<main>
+  <div id="map"></div>
+
+  <div class="panel">
+    <div class="capture-card">
+      <button id="locBtn">📍 Get my location</button>
+      <div id="locStatus"></div>
+
+      <div class="stamp" id="stamp">
+        <div class="addr" id="addrLine"></div>
+        <textarea id="noteText" placeholder="What's here? What happened, what you want to remember..."></textarea>
+        <button id="saveBtn">💾 Save this waypoint</button>
+      </div>
+    </div>
+
+    <div class="list-head">
+      <h2>Your waypoints</h2>
+      <span id="listCount">0 saved</span>
+    </div>
+    <div id="notesList"></div>
+  </div>
+</main>
+
+<script>
+let map, markersLayer;
+let pending = null; // {lat, lng, address}
+let waypoints = [];
+
+function initMap(){
+  map = L.map('map', {zoomControl:true}).setView([20, 0], 2);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors',
+    maxZoom: 19
+  }).addTo(map);
+  markersLayer = L.layerGroup().addTo(map);
+}
+
+function fmtDate(iso){
+  const d = new Date(iso);
+  return d.toLocaleDateString(undefined,{month:'short',day:'numeric'}) + ' · ' +
+         d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+}
+function fmtStamp(iso){
+  const d = new Date(iso);
+  return d.toLocaleDateString(undefined,{month:'short',day:'2-digit'}).toUpperCase();
+}
+
+async function loadWaypoints(){
+  try{
+    const raw = localStorage.getItem('waypoints');
+    waypoints = raw ? JSON.parse(raw) : [];
+  }catch(e){
+    waypoints = [];
+  }
+  renderAll();
+}
+
+async function persist(){
+  try{
+    localStorage.setItem('waypoints', JSON.stringify(waypoints));
+  }catch(e){
+    console.error('Could not save', e);
+    alert("Couldn't save that waypoint — try again in a moment.");
+  }
+}
+
+function renderAll(){
+  markersLayer.clearLayers();
+  const list = document.getElementById('notesList');
+  const countTag = document.getElementById('countTag');
+  const listCount = document.getElementById('listCount');
+
+  if(waypoints.length === 0){
+    list.innerHTML = '<div class="empty">No waypoints yet. Pin your first place above.</div>';
+  }else{
+    list.innerHTML = '';
+    [...waypoints].reverse().forEach(w => {
+      const div = document.createElement('div');
+      div.className = 'note-stub';
+      div.innerHTML = `
+        <div class="postmark">${fmtStamp(w.date)}</div>
+        <div class="note-body">
+          <div class="note-addr">${w.address}</div>
+          <div class="note-text">${escapeHtml(w.note)}</div>
+        </div>`;
+      div.addEventListener('click', () => {
+        map.setView([w.lat, w.lng], 15, {animate:true});
+        const found = markersLayer.getLayers().find(m => m._wpId === w.id);
+        if(found) found.openPopup();
+      });
+      list.appendChild(div);
+    });
+  }
+
+  waypoints.forEach(w => {
+    const marker = L.marker([w.lat, w.lng]).addTo(markersLayer);
+    marker._wpId = w.id;
+    marker.bindPopup(`<div class="p-addr">${w.address}</div><div>${escapeHtml(w.note)}</div>`);
+  });
+
+  countTag.textContent = waypoints.length === 0 ? 'a place, a note, a pin' : `${waypoints.length} place${waypoints.length===1?'':'s'} remembered`;
+  listCount.textContent = `${waypoints.length} saved`;
+}
+
+function escapeHtml(s){
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+async function reverseGeocode(lat, lng){
+  try{
+    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=16`;
+    const res = await fetch(url, {headers:{'Accept':'application/json'}});
+    if(!res.ok) throw new Error('geocode failed');
+    const data = await res.json();
+    return data.display_name || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+  }catch(e){
+    return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+  }
+}
+
+document.getElementById('locBtn').addEventListener('click', () => {
+  const btn = document.getElementById('locBtn');
+  const status = document.getElementById('locStatus');
+  const stamp = document.getElementById('stamp');
+
+  if(!navigator.geolocation){
+    status.textContent = "This browser can't share location.";
+    return;
+  }
+
+  btn.disabled = true;
+  status.textContent = 'Finding you...';
+  stamp.classList.remove('show');
+
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    const lat = pos.coords.latitude;
+    const lng = pos.coords.longitude;
+    status.textContent = 'Looking up the address...';
+    const address = await reverseGeocode(lat, lng);
+
+    pending = {lat, lng, address};
+    document.getElementById('addrLine').textContent = address;
+    document.getElementById('noteText').value = '';
+    stamp.classList.add('show');
+    status.textContent = 'Got it — add your note below.';
+    btn.disabled = false;
+
+    map.setView([lat, lng], 15, {animate:true});
+  }, (err) => {
+    btn.disabled = false;
+    status.textContent = err.code === 1
+      ? 'Location permission denied — allow it in your browser to continue.'
+      : "Couldn't get your location — try again.";
+  }, {enableHighAccuracy:true, timeout:10000});
+});
+
+document.getElementById('saveBtn').addEventListener('click', async () => {
+  const noteVal = document.getElementById('noteText').value.trim();
+  if(!pending){ return; }
+  if(!noteVal){
+    document.getElementById('noteText').focus();
+    return;
+  }
+  const btn = document.getElementById('saveBtn');
+  btn.disabled = true;
+  btn.textContent = 'Saving...';
+
+  const entry = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2,7),
+    lat: pending.lat,
+    lng: pending.lng,
+    address: pending.address,
+    note: noteVal,
+    date: new Date().toISOString()
+  };
+  waypoints.push(entry);
+  await persist();
+  renderAll();
+
+  pending = null;
+  document.getElementById('stamp').classList.remove('show');
+  document.getElementById('locStatus').textContent = 'Saved.';
+  btn.disabled = false;
+  btn.textContent = '💾 Save this waypoint';
+});
+
+initMap();
+loadWaypoints();
+</script>
+
+</body>
+</html>
